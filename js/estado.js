@@ -23,7 +23,7 @@ const leerNum = t => {
 
 const COLS = { mod: 'modelos', exp: 'experimentos', ent: 'entrevistas', ver: 'versiones', cic: 'ciclos' };
 const S = Object.fromEntries(Object.keys(COLS).map(k => [k, {}]));
-let db = null, hojas = null, descargas = null, claudeIA = null, actual = null;
+let db = null, hojas = null, descargas = null, actual = null;
 
 const nota = t => ({ id: uid('n'), t: String(t) });
 const nuevoModelo = (nombre, base) => { const m = Object.assign({ id: uid('m'), nombre, creado: new Date().toISOString(), c: {}, dim: {}, via: {}, omit: [] }, clone(base)); for (const k in m.c) m.c[k] = m.c[k].map(x => x.t != null ? { id: uid('n'), t: x.t } : nota(x)); return m; };
@@ -63,7 +63,7 @@ function instantanea() {
 }
 const conLimite = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('tiempo')), ms))]);
 async function cargar() {
-  let aviso = '', viejo = null;
+  let aviso = '';
   if (self.claude?.use) {
     try {
       const d = await conLimite(self.claude.use('db'), 10000);
@@ -73,62 +73,65 @@ async function cargar() {
         db = d;
       } else aviso = 'Esta vista no puede guardar en tu cuenta. Lo que escribas queda solo en este navegador.';
     } catch (e) { aviso = 'No se pudo leer lo guardado en tu cuenta. Lo que escribas ahora queda solo en este navegador. Recarga para volver a intentar.'; }
-    self.claude.use('mcp').then(x => { hojas = x; }, () => {});
-    self.claude.use('sample').then(x => { claudeIA = x; document.body.classList.toggle('con-ia', !!x); if (x) pintarSiLibre(); }, () => {});
+    self.claude.use('mcp').then(x => { hojas = x; if (cargado && vista === 'entrevistas') pintar(); }, () => {});
     self.claude.use('downloads').then(x => { descargas = x; }, () => {});
   }
   if (!db) try { const x = JSON.parse(localStorage.getItem(LOCAL) || 'null'); if (x) for (const k in S) Object.assign(S[k], x[k]); } catch (e) { /* sin almacenamiento */ }
-  for (const m of Object.values(S.mod)) { if (m.b && !m.c) { convertir(m); viejo = m; } for (const k of ['c', 'dim', 'via']) m[k] ||= {}; m.omit ||= []; }
+  for (const m of modelos()) { for (const k of ['c', 'dim', 'via']) m[k] ||= {}; m.omit ||= []; }
   try {
     const hot = self.claude?.hot, h = hot?.ready ? await conLimite(new Promise(r => hot.ready(r)), 1500).catch(() => hot.data) : hot?.data;
     if (h?.cola) for (const [p, d] of Object.entries(h.cola)) { const k = Object.keys(COLS).find(z => COLS[z] === p.split('/')[0]); if (k) guardar(k, d); }
     if (h?.actual && S.mod[h.actual]) actual = h.actual;
   } catch (e) { /* sin soporte */ }
   if (!actual) { let r; try { r = localStorage.getItem(LOCAL + '-actual'); } catch (e) { /* nada */ } actual = S.mod[r] ? r : recientes(modelos())[0]?.id; }
-  /* Quien solo tenía el ejemplo anterior empieza con una idea propia; el ejemplo sigue en la lista */
-  if (viejo && modelos().length === 1 && /^Ejemplo:/.test(viejo.nombre)) actual = null;
   /* El lienzo en blanco vive en memoria: solo se guarda al escribir */
-  if (!actual) { const m = nuevoModelo('Mi idea'); S.mod[m.id] = m; actual = m.id; }
+  if (!actual) { const m = nuevoModelo(''); S.mod[m.id] = m; actual = m.id; }
   avisoGuardado(db ? 'Guardado' : 'En este navegador');
   return aviso;
 }
 
-/* Los modelos del formato anterior pasan a notas por casilla */
-function convertir(m) {
-  const b = m.b, v = (x, k) => String(b[x]?.[k] ?? '').trim(), f = (...l) => l.filter(Boolean).map(nota), n = (x, k) => +b[x]?.[k] || 0, mon = v('b6', 'mon') || 'COP', $$ = (x, t) => x ? `${mon} ${nf.format(x)} ${t}` : '';
-  m.c = { seg: f(v('b1', 'tam'), v('b1', 'paga') && 'Paga: ' + v('b1', 'paga'), v('b1', 'usa') && 'Usa: ' + v('b1', 'usa')), ea: f(v('b1', 'ea'), v('b1', 'dis')), pro: f(v('b2', 'p1'), v('b2', 'p2'), v('b2', 'p3')), alt: f(v('b2', 'alt')), pvu: f(v('b3', 'tit'), v('b3', 'sub')), hlc: f(v('b3', 'hc')), sol: f(v('b4', 's1'), v('b4', 's2'), v('b4', 's3')), can: f(v('b5', 'dir'), v('b5', 'esc')), ing: f($$(n('b6', 'pre'), v('b6', 'uni') || 'por mes'), v('b6', 'pru')), cos: f($$(n('b7', 'mvp'), 'para lanzar'), $$(n('b7', 'burn'), 'al mes'), $$(n('b7', 'cap'), 'disponibles'), v('b7', 'cat')), met: f(...[1, 2, 3, 4, 5].map(i => v('b8', 'm' + i))), ven: f(v('b9', 'txt')) };
-  m.via = { ...m.via, precio: n('b6', 'pre') || '', mon, cobros: /mes/.test(v('b6', 'uni') || 'mes') ? 12 : 1 }; m.dim = {}; delete m.b;
-}
-
 /* ---------- lectura ---------- */
 const notas = (m, k) => (m.c[k] || []).filter(x => x.t.trim());
+const textos = (m, k) => notas(m, k).map(x => x.t.trim());
 const llenas = m => CAJAS.filter(c => notas(m, c.k).length).length;
 const enBlanco = m => !llenas(m);
 const pendientes = m => ORDEN.filter(k => !notas(m, k).length && !m.omit.includes(k));
-const evaluadas = m => DIMS.filter(d => m.dim[d.k]?.e).length;
-const peor = m => { const r = e => DIMS.filter(d => m.dim[d.k]?.e === e).map(d => d.k), a = [...r('rojo'), ...r('amarillo')]; const top = r('rojo').length ? r('rojo') : a; return top.includes(m.peor) ? m.peor : top[0]; };
-const ent = m => recientes(Object.values(S.ent).filter(x => x.modelo === m.id));
+/* Qué cumple cada casilla. Una casilla vacía no tiene faltas: está pendiente. */
+const revisar = (m, k) => { const N = textos(m, k); return CI[k].rev.map(([t, f]) => ({ t, ok: N.length ? f(N, m) : null })); };
+const porAjustar = m => ORDEN.filter(k => revisar(m, k).some(x => x.ok === false));
+/* Un solo «no» es riesgo alto; un «no sé» queda por comprobar */
+const veredicto = r => { const v = [0, 1, 2].map(i => r?.[i]); return v.some(x => !x) ? '' : v.includes('no') ? 'rojo' : v.includes('ns') ? 'amarillo' : 'verde'; };
+const est7 = (m, k) => veredicto(m.dim[k]?.r);
+const evaluadas = m => DIMS.filter(d => est7(m, d.k)).length;
+const peor = m => ['rojo', 'amarillo'].flatMap(e => DIMS.filter(d => est7(m, d.k) === e).map(d => d.k))[0];
+const acciones = (m, k) => DI[k].v.filter((_, i) => ['no', 'ns'].includes(m.dim[k]?.r?.[i])).map(v => v[1]);
+const ent = m => Object.values(S.ent).filter(x => x.modelo === m.id).sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')) || String(b.at || '').localeCompare(String(a.at || '')));
 const exps = m => recientes(Object.values(S.exp).filter(x => x.modelo === m.id));
 const confirman = m => ent(m).filter(x => x.conf === 'si').length;
-const META_ENT = 5;
-/* Cada etapa se gana con evidencia y en orden */
-function etapa(m) {
-  if (evaluadas(m) < 7 || DIMS.some(d => m.dim[d.k].e === 'rojo')) return 0;
-  if (confirman(m) < META_ENT) return 1;
-  const ok = t => exps(m).some(x => x.tipo === t && x.estado === 'Funcionó');
-  return !ok('oferta') ? 2 : !ok('uso') ? 3 : 4;
+const funciono = (m, t) => exps(m).some(x => x.tipo === t && x.estado === 'Funcionó');
+/* Los cuatro pasos, con lo hecho y lo que falta. El actual es el primero sin terminar. */
+function avance(m) {
+  const n = llenas(m), p = pendientes(m).length, ev = evaluadas(m), c = confirman(m), E = ent(m).length, x = ['oferta', 'uso'].filter(t => funciono(m, t)).length, rojos = DIMS.filter(d => est7(m, d.k) === 'rojo');
+  const L = [
+    { n, de: 12, ok: !p && n > 0, s: p === 0 && n < 12 && n ? `${n} de 12 casillas, ${12 - n} para después` : `${n} de 12 casillas` },
+    { n: ev, de: 7, ok: ev === 7 && !rojos.length, s: rojos.length ? 'Riesgo alto en ' + rojos.map(d => d.t.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' y $1') : `${ev} de 7 pruebas respondidas` },
+    { n: Math.min(c, META_ENT), de: META_ENT, ok: c >= META_ENT, s: E ? `${c} de ${META_ENT} confirman el problema` : 'Sin entrevistas todavía' },
+    { n: x, de: 2, ok: x === 2, s: ['Falta la oferta y el uso', 'Falta una de las dos pruebas', 'Pagan y se quedan'][x] }
+  ].map((o, i) => ({ ...PASOS[i], ...o }));
+  L.actual = L.findIndex(o => !o.ok); return L;
 }
 /* Una sola cosa por hacer */
-function paso(m) {
-  const p = pendientes(m), v = exps(m).find(x => x.estado === 'En curso' && x.fin && x.fin <= hoy()), d = peor(m), e = etapa(m);
-  if (p.length) return { t: p.length === 12 ? 'Llena tu lienzo' : p.length === 1 ? 'Falta una casilla' : `Faltan ${p.length} casillas`, p: CI[p[0]].q, b: 'Responder', h: 'lienzo' };
-  if (v) return { t: 'Decide qué hacer con tu experimento', p: v.accion, b: 'Ver resultado', a: 'verExp', id: v.id };
-  if (evaluadas(m) < 7) return { t: 'Pon a prueba tu lienzo', p: 'Siete preguntas que muestran en qué se apoya tu idea y qué puede tumbarla.', b: 'Empezar la prueba', h: 'prueba' };
-  if (!e) return { t: `Empieza por ${DI[d].t.toLowerCase()}`, p: m.dim[d].s || DI[d].q, b: 'Ver por qué', a: 'irDim', id: d };
-  if (e === 1) { const n = META_ENT - confirman(m); return { t: n === 1 ? 'Habla con una persona más' : `Habla con ${n} personas`, p: 'Pregunta por lo que ya les pasó, no por lo que harían.', b: 'Registrar conversación', a: 'nuevaEnt' }; }
-  if (e === 2) return { t: 'Haz una oferta antes de construir', p: 'Preséntala uno a uno y pide un compromiso real: un pago, un anticipo o una firma.', b: 'Diseñar la oferta', a: 'nuevoExp', id: 'oferta' };
-  if (e === 3) return { t: 'Comprueba que se quedan', p: 'Entrega la primera versión y mira si vuelven a usarla.', b: 'Diseñar la prueba', a: 'nuevoExp', id: 'uso' };
-  return { t: 'Tu modelo tiene evidencia', p: 'Ya puedes ocuparte de crecer. Revisa la viabilidad con tus números reales.', b: 'Revisar los números', a: 'irDim', id: 'via' };
+function siguiente(m) {
+  const a = avance(m).actual, f = pendientes(m), p = f.length ? f : ORDEN, v = exps(m).find(x => x.estado === 'En curso' && x.fin && x.fin <= hoy());
+  if (v) return { t: 'Decide qué hacer con tu experimento', p: v.accion, b: 'Ver el resultado', a: 'verExp', id: v.id };
+  if (a === 0) return { t: p.length === 12 ? 'Escribe tu Lean Canvas' : p.length === 1 ? 'Te falta una casilla' : `Te faltan ${p.length} casillas`, p: CI[p[0]].q, b: p.length === 12 ? 'Empezar' : 'Continuar', a: 'llenar', id: p[0] };
+  if (a === 1) {
+    if (evaluadas(m) < 7) { const k = DIMS.find(d => !est7(m, d.k)); return { t: evaluadas(m) ? 'Termina la revisión' : 'Revisa tu modelo', p: k.q, b: evaluadas(m) ? 'Continuar' : 'Empezar la revisión', a: 'irDim', id: k.k }; }
+    const k = peor(m); return { t: `Resuelve primero ${DI[k].t.toLowerCase()}`, p: acciones(m, k)[0], b: 'Ver por qué', a: 'irDim', id: k };
+  }
+  if (a === 2) { const n = META_ENT - confirman(m); return { t: ent(m).length ? n === 1 ? 'Falta una entrevista que lo confirme' : `Faltan ${n} entrevistas que lo confirmen` : 'Registra tu primera entrevista', p: 'Pregunta por lo que ya les pasó, no por lo que harían.', b: 'Nueva entrevista', a: 'nuevaEnt' }; }
+  if (a === 3) return funciono(m, 'oferta') ? { t: 'Comprueba que se quedan', p: 'Entrega la primera versión y mira si la vuelven a usar.', b: 'Preparar la prueba de uso', a: 'nuevoExp', id: 'uso' } : { t: 'Haz una oferta antes de construir', p: 'Preséntala uno a uno y pide un compromiso real: un pago, un anticipo o una firma.', b: 'Preparar la oferta', a: 'nuevoExp', id: 'oferta' };
+  return { t: 'Tu modelo tiene evidencia', p: 'Revisa la viabilidad con tus números reales antes de crecer.', b: 'Revisar los números', a: 'irDim', id: 'via' };
 }
 
 /* ---------- cuentas ---------- */

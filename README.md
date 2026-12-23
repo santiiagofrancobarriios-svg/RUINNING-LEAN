@@ -1,17 +1,19 @@
 # Lean Canvas DataLum
 
-Convierte una idea en un Lean Canvas y la pone a prueba. Se describe la idea, Claude llena la plantilla y pregunta lo que falta; después vienen las siete pruebas, la evidencia y el recorrido por etapas. Todo se puede hacer también a mano.
+Registra un modelo de negocio y lo pone a prueba en cuatro pasos: Lean Canvas, revisión, entrevistas y experimentos. Todo se llena a mano o se trae de un documento; no usa inteligencia artificial.
 
-Es una página estática, sin compilación. Abierta como archivo guarda en el navegador y funciona sin Claude. Como artefacto de Claude guarda en su base de datos.
+Es una página estática, sin compilación. Abierta como archivo guarda en el navegador. Como artefacto de Claude guarda en su base de datos.
 
 | Archivo | Contenido |
 | --- | --- |
-| `js/datos.js` | Casillas, preguntas, pruebas, etapas y ejemplo |
-| `js/estado.js` | Guardado, conversión del formato anterior, etapas y cuentas |
+| `js/datos.js` | Preguntas y reglas de las casillas, pruebas de la revisión y escenas |
+| `js/estado.js` | Guardado, avance de los cuatro pasos y cuentas |
 | `js/base.js` | Piezas de interfaz, panel y deshacer |
-| `js/claude.js` | Lo que se le pide a Claude |
-| `js/lienzo.js` | La plantilla, el historial y la imagen |
-| `js/vistas.js` | Inicio, prueba, evidencia y recorrido |
+| `js/lienzo.js` | La plantilla, las versiones y la imagen |
+| `js/llenar.js` | Las 12 preguntas y la lectura de documentos |
+| `js/escenas.js` | Los seis dibujos de la historia |
+| `js/entrevistas.js` | Entrevistas, frases marcadas e historia |
+| `js/vistas.js` | Inicio, revisión, experimentos y modelos |
 | `js/app.js` | Navegación y eventos |
 
 Prueba, con Playwright instalado: `node pruebas/humo.js [carpeta-de-capturas]`

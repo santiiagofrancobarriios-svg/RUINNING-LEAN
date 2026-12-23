@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lean Canvas DataLum</title>
-<meta name="claude:search" content="Aplicación para convertir una idea de negocio en un Lean Canvas y ponerlo a prueba. Se describe la idea, Claude llena la plantilla y pregunta lo que falta. Tiene lienzo con notas, siete pruebas de estrés, registro de conversaciones y experimentos, y un recorrido por etapas. Menú lateral índigo, fondo blanco y acentos naranjas, en claro y oscuro.">
+<meta name="claude:search" content="Aplicación para registrar un modelo de negocio con Lean Canvas en cuatro pasos: llenar el lienzo con 12 preguntas, revisarlo con siete pruebas, subir entrevistas y convertirlas en una historia de seis escenas, y probar si pagan y se quedan. Menú lateral índigo con los pasos numerados, fondo blanco y acentos naranjas, en claro y oscuro.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Sora:wght@600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
@@ -12,21 +12,22 @@
 <body>
 <aside class="lado">
   <div class="marca"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="#FF5722"/><path d="M6.5 8h17v14h-17zM12 8v9.500M18 8v9.500M6.5 17.5h17M15 17.500V22" fill="none" stroke="#fff" stroke-width="1.700"/></svg><span>DataLum</span></div>
-  <button type="button" class="cual" data-act="ideas" aria-label="Cambiar de idea"><span id="cual"></span><i id="baja"></i></button>
+  <button type="button" class="cual" data-act="modelos" aria-label="Cambiar de modelo"><span id="cual"></span><i id="baja"></i></button>
   <nav id="nav" aria-label="Secciones"></nav>
   <span class="guardado" id="guardado" role="status"><i></i><span>Cargando</span></span>
 </aside>
 <main id="main" tabindex="-1"><p class="espera">Abriendo tu lienzo</p></main>
 <p class="alerta" id="alerta" hidden></p>
-<div class="pensando" id="pensando" role="status" hidden><i></i><span id="pensando-t"></span><button type="button" data-act="detener">Detener</button></div>
 <div class="capa" id="capa" hidden><div class="velo" id="velo"></div><div class="panel" id="panel" role="dialog" aria-modal="true" aria-label="Detalle" tabindex="-1"></div></div>
 <div class="capa centro" id="preg" hidden><div class="velo"></div><div class="caja-p" role="alertdialog" aria-modal="true" aria-labelledby="preg-t"><p id="preg-t"></p><div class="acc"><button type="button" class="btn suave" id="preg-no">Cancelar</button><button type="button" class="btn" id="preg-si"></button></div></div></div>
 <div class="aviso" id="aviso" role="status"></div>
 <script src="js/datos.js"></script>
 <script src="js/estado.js"></script>
 <script src="js/base.js"></script>
-<script src="js/claude.js"></script>
 <script src="js/lienzo.js"></script>
+<script src="js/llenar.js"></script>
+<script src="js/escenas.js"></script>
+<script src="js/entrevistas.js"></script>
 <script src="js/vistas.js"></script>
 <script src="js/app.js"></script>
 </body>

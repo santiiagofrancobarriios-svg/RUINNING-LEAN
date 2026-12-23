@@ -1,16 +1,15 @@
 /* Piezas de interfaz, panel, avisos y deshacer */
-let borrador = null;
-const AMBITO = { m: () => M(), x: () => borrador };
+let borrador = null, entSel = '';
+const AMBITO = { m: () => M(), x: () => borrador, e: () => S.ent[entSel] };
 const leer = (o, p) => p.split('.').reduce((a, k) => a?.[k], o);
 function poner(o, p, v) { const ks = p.split('.'), u = ks.pop(); let a = o; for (const k of ks) a = a[k] ||= {}; a[u] = v; }
 const svg = (d, n = 20) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICO = {
   inicio: svg('<path d="M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z"/>'), lienzo: svg('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 15h18M9 4v11M15 4v11M12 15v5"/>'),
-  prueba: svg('<path d="M12 3l7 3v5c0 4.6-3 8-7 10-4-2-7-5.4-7-10V6z"/><path d="M9 11.5l2.2 2.2L15.5 9.5"/>'), evidencia: svg('<path d="M20 12a7.5 7.5 0 01-11 6.6L4 20l1.4-4.5A7.5 7.5 0 1120 12z"/>'),
-  recorrido: svg('<circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h7a3.5 3.5 0 000-7h-4a3.5 3.5 0 010-7h7"/>'),
+  sube: svg('<path d="M12 16V5M7.5 9L12 4.5 16.5 9M5 20h14"/>'), pega: svg('<rect x="6" y="5" width="12" height="15" rx="2"/><path d="M9.5 5V3.500h5V5M9 11h6M9 15h4"/>'), hoja: svg('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/>'), ok: svg('<path d="M5 12.500l4.500 4.500L19 7"/>'), menu: svg('<path d="M5 12h.1M12 12h.1M19 12h.1" stroke-width="3"/>'),
   x: svg('<path d="M6 6l12 12M18 6L6 18"/>'), mas: svg('<path d="M12 5v14M5 12h14"/>'), duda: svg('<circle cx="12" cy="12" r="9"/><path d="M9.6 9.5a2.5 2.5 0 114 2c-.9.6-1.6 1.1-1.6 2.2M12 17v.1"/>', 18),
   baja: svg('<path d="M6 9l6 6 6-6"/>', 18), atras: svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>'), izq: svg('<path d="M15 5l-7 7 7 7"/>'), der: svg('<path d="M9 5l7 7-7 7"/>'),
-  chispa: svg('<path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9zM19 16v4M17 18h4"/>'), reloj: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'), descarga: svg('<path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/>'),
+  reloj: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'), descarga: svg('<path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/>'),
   rojo: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.1"/>'), amarillo: svg('<circle cx="12" cy="12" r="9" stroke-dasharray="3.5 3.5"/>'), verde: svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.7 2.7L16 9.5"/>'), nada: svg('<circle cx="12" cy="12" r="9" opacity=".4"/>')
 };
 const boton = (t, act, id = '', c = '') => `<button type="button" class="btn ${c}" data-act="${act}"${id ? ` data-id="${esc(id)}"` : ''}>${t}</button>`;
@@ -24,7 +23,7 @@ const campo = (s, p, lab, ph = '', o = {}) => {
 };
 const opciones = (s, p, op, lab) => { const v = leer(AMBITO[s](), p); return `<div class="opc" role="group" aria-label="${esc(lab)}">${op.map(([k, t]) => `<button type="button" data-act="opcion" data-s="${s}" data-p="${p}" data-v="${k}" aria-pressed="${v === k}">${t}</button>`).join('')}</div>`; };
 const verNum = v => v === '' || v == null ? '' : nf2.format(v);
-const estado = e => `<span class="est ${e || 'nada'}">${ICO[e || 'nada']}<span>${EST[e] || 'Sin probar'}</span></span>`;
+const estado = e => `<span class="est ${e || 'nada'}">${ICO[e || 'nada']}<span>${EST[e] || 'Sin responder'}</span></span>`;
 const plural = (n, a, b) => n + ' ' + (n === 1 ? a : b);
 function crecer(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
 const crecerTodo = r => r.querySelectorAll('textarea').forEach(crecer);
