@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lean Canvas DataLum</title>
+<meta name="claude:search" content="Plataforma de modelado y validación de negocios sobre la plantilla del Lean Canvas: una hoja de nueve casillas donde se escribe directamente. Incluye variantes, pruebas de deseabilidad, viabilidad y factibilidad, mapa de supuestos, ciclo de 90 días con experimentos, entrevistas con lienzo de fuerzas, auditoría de doce puntos, versiones y presentación. Índigo y naranja, en claro y oscuro.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="marca-dl"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#FF5722"/><path d="M7 8h20v18H7zM11 8v12M15 8v12M19 8v12M23 8v12M7 20h20M17 20v6" fill="none" stroke="#14192E" stroke-width="1.8"/></svg><span>DataLum</span></div>
+  <select id="cual" aria-label="Modelo abierto"></select>
+  <span class="guardado" id="guardado" role="status"><i></i><span>Cargando</span></span>
+</header>
+<nav id="nav" aria-label="Secciones"></nav>
+<p class="alerta" id="alerta" hidden></p>
+<main id="main"><p class="tenue">Cargando tu lienzo…</p></main>
+<div class="capa" id="capa" hidden><div class="velo" id="velo"></div><div class="panel" id="panel" role="dialog" aria-modal="true" aria-label="Detalle" tabindex="-1"></div></div>
+<div class="capa preg-c" id="preg" hidden><div class="caja" role="alertdialog" aria-modal="true" aria-labelledby="preg-t"><p id="preg-t"></p><div class="acc fin"><button type="button" class="btn suave" id="preg-no">Cancelar</button><button type="button" class="btn" id="preg-si"></button></div></div></div>
+<div class="aviso" id="aviso" role="status"></div>
+<script src="js/datos.js"></script>
+<script src="js/estado.js"></script>
+<script src="js/base.js"></script>
+<script src="js/lienzo.js"></script>
+<script src="js/modelos.js"></script>
+<script src="js/estres.js"></script>
+<script src="js/validacion.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
