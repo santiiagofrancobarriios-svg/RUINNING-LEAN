@@ -1,18 +1,17 @@
 # Lean Canvas DataLum
 
-El Lean Canvas se llena sobre la propia plantilla. A partir de lo escrito se arman las pruebas de estrés, los supuestos, el ciclo de 90 días, las entrevistas, la auditoría, las versiones y la presentación.
+Convierte una idea en un Lean Canvas y la pone a prueba. Se describe la idea, Claude llena la plantilla y pregunta lo que falta; después vienen las siete pruebas, la evidencia y el recorrido por etapas. Todo se puede hacer también a mano.
 
-Es una página estática, sin compilación. Abre `index.html`: guarda en el navegador. Publicada como artefacto de Claude, guarda en la base de datos del artefacto.
+Es una página estática, sin compilación. Abierta como archivo guarda en el navegador y funciona sin Claude. Como artefacto de Claude guarda en su base de datos.
 
 | Archivo | Contenido |
 | --- | --- |
-| `js/datos.js` | Textos: bloques, guías, criterios, guion y ejemplo |
-| `js/estado.js` | Guardado, carga y cálculos |
-| `js/base.js` | Piezas de interfaz y deshacer |
-| `js/lienzo.js` | La plantilla editable y su descarga como imagen |
-| `js/modelos.js` | Modelos, versiones y auditoría |
-| `js/estres.js` | Deseabilidad, viabilidad y factibilidad |
-| `js/validacion.js` | Supuestos, ciclo, entrevistas y presentación |
+| `js/datos.js` | Casillas, preguntas, pruebas, etapas y ejemplo |
+| `js/estado.js` | Guardado, conversión del formato anterior, etapas y cuentas |
+| `js/base.js` | Piezas de interfaz, panel y deshacer |
+| `js/claude.js` | Lo que se le pide a Claude |
+| `js/lienzo.js` | La plantilla, el historial y la imagen |
+| `js/vistas.js` | Inicio, prueba, evidencia y recorrido |
 | `js/app.js` | Navegación y eventos |
 
 Prueba, con Playwright instalado: `node pruebas/humo.js [carpeta-de-capturas]`

@@ -21,14 +21,14 @@ const leerNum = t => {
   return isFinite(n) && n >= 0 ? n : '';
 };
 
-const COLS = { mod: 'modelos', exp: 'experimentos', ent: 'entrevistas', ver: 'versiones', aud: 'auditorias', dec: 'decisiones', cic: 'ciclos', meta: 'meta' };
+const COLS = { mod: 'modelos', exp: 'experimentos', ent: 'entrevistas', ver: 'versiones', cic: 'ciclos' };
 const S = Object.fromEntries(Object.keys(COLS).map(k => [k, {}]));
-let db = null, hojas = null, descargas = null, actual = null;
+let db = null, hojas = null, descargas = null, claudeIA = null, actual = null;
 
-const nuevoModelo = (nombre, base) => Object.assign({ id: uid('m'), nombre, arq: 'directo', estado: ESTADOS_MODELO[0], creado: new Date().toISOString(), b: {}, sup: {}, des: {}, via: {}, fac: {}, tag: {}, sc: {} }, clone(base));
+const nota = t => ({ id: uid('n'), t: String(t) });
+const nuevoModelo = (nombre, base) => { const m = Object.assign({ id: uid('m'), nombre, creado: new Date().toISOString(), c: {}, dim: {}, via: {}, omit: [] }, clone(base)); for (const k in m.c) m.c[k] = m.c[k].map(x => x.t != null ? { id: uid('n'), t: x.t } : nota(x)); return m; };
 const M = () => S.mod[actual];
 const modelos = () => Object.values(S.mod).sort((a, b) => String(a.creado).localeCompare(String(b.creado)));
-const codigo = m => 'VAR-' + String(modelos().findIndex(x => x.id === m.id) + 1).padStart(2, '0');
 const delModelo = k => Object.values(S[k]).filter(x => x.modelo === actual);
 const recientes = l => l.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
 
@@ -37,6 +37,7 @@ const LOCAL = 'dl-running-lean';
 const cola = {}, reloj = {}, ocupado = {};
 function avisoGuardado(t, c) { const e = $('guardado'); if (e) { e.className = 'guardado ' + (c || ''); e.lastElementChild.textContent = t; } }
 function guardar(k, o) {
+  if (k === 'mod') o.at = new Date().toISOString();
   S[k][o.id] = o;
   const p = COLS[k] + '/' + o.id;
   cola[p] = { d: o }; avisoGuardado('Guardando', 'va');
@@ -62,7 +63,7 @@ function instantanea() {
 }
 const conLimite = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('tiempo')), ms))]);
 async function cargar() {
-  let aviso = '';
+  let aviso = '', viejo = null;
   if (self.claude?.use) {
     try {
       const d = await conLimite(self.claude.use('db'), 10000);
@@ -73,73 +74,69 @@ async function cargar() {
       } else aviso = 'Esta vista no puede guardar en tu cuenta. Lo que escribas queda solo en este navegador.';
     } catch (e) { aviso = 'No se pudo leer lo guardado en tu cuenta. Lo que escribas ahora queda solo en este navegador. Recarga para volver a intentar.'; }
     self.claude.use('mcp').then(x => { hojas = x; }, () => {});
+    self.claude.use('sample').then(x => { claudeIA = x; document.body.classList.toggle('con-ia', !!x); if (x) pintarSiLibre(); }, () => {});
     self.claude.use('downloads').then(x => { descargas = x; }, () => {});
   }
   if (!db) try { const x = JSON.parse(localStorage.getItem(LOCAL) || 'null'); if (x) for (const k in S) Object.assign(S[k], x[k]); } catch (e) { /* sin almacenamiento */ }
-  /* Un modelo dañado o incompleto no debe tumbar la página */
-  for (const m of Object.values(S.mod)) { for (const k of ['b', 'sup', 'des', 'via', 'fac', 'tag', 'sc']) m[k] ||= {}; if (!ARQ[m.arq]) m.arq = 'directo'; }
+  for (const m of Object.values(S.mod)) { if (m.b && !m.c) { convertir(m); viejo = m; } for (const k of ['c', 'dim', 'via']) m[k] ||= {}; m.omit ||= []; }
   try {
     const hot = self.claude?.hot, h = hot?.ready ? await conLimite(new Promise(r => hot.ready(r)), 1500).catch(() => hot.data) : hot?.data;
     if (h?.cola) for (const [p, d] of Object.entries(h.cola)) { const k = Object.keys(COLS).find(z => COLS[z] === p.split('/')[0]); if (k) guardar(k, d); }
     if (h?.actual && S.mod[h.actual]) actual = h.actual;
   } catch (e) { /* sin soporte */ }
-  if (!actual) { let r; try { r = localStorage.getItem(LOCAL + '-actual'); } catch (e) { /* nada */ } actual = S.mod[r] ? r : (modelos().find(m => m.primaria) || modelos()[0])?.id; }
+  if (!actual) { let r; try { r = localStorage.getItem(LOCAL + '-actual'); } catch (e) { /* nada */ } actual = S.mod[r] ? r : recientes(modelos())[0]?.id; }
+  /* Quien solo tenía el ejemplo anterior empieza con una idea propia; el ejemplo sigue en la lista */
+  if (viejo && modelos().length === 1 && /^Ejemplo:/.test(viejo.nombre)) actual = null;
   /* El lienzo en blanco vive en memoria: solo se guarda al escribir */
-  if (!actual) { const m = nuevoModelo('Plan A', { primaria: true }); S.mod[m.id] = m; actual = m.id; }
+  if (!actual) { const m = nuevoModelo('Mi idea'); S.mod[m.id] = m; actual = m.id; }
   avisoGuardado(db ? 'Guardado' : 'En este navegador');
   return aviso;
 }
 
-/* ---------- lectura del lienzo ---------- */
-const val = (m, b, k) => String(m.b[b]?.[k] ?? '').trim();
-const numV = (m, b, k) => { const n = parseFloat(m.b[b]?.[k]); return isFinite(n) ? n : 0; };
-const nProb = m => ['p1', 'p2', 'p3'].filter(k => val(m, 'b2', k)).length;
-const nMet = m => [1, 2, 3, 4, 5].filter(i => val(m, 'b8', 'm' + i)).length;
-const unoAUno = m => nProb(m) > 0 && [1, 2, 3].every(i => !!val(m, 'b2', 'p' + i) === !!val(m, 'b4', 's' + i));
-const lleno = (m, b) => BI[b].f.some(f => f.type !== 'sel' && val(m, b, f.k)) || (b === 'b9' && !!val(m, 'b9', 'modo'));
-const palabras = m => BLOQUES.flatMap(b => b.f.map(f => val(m, b.id, f.k))).join(' ').split(/\s+/).filter(Boolean).length;
-const moneda = m => val(m, 'b6', 'mon') || 'COP';
-const dinero = (m, n) => moneda(m) + ' ' + nf.format(n);
-const precioTxt = m => { const p = numV(m, 'b6', 'pre'); return p ? dinero(m, p) + ' ' + (val(m, 'b6', 'uni') || 'por mes') + (val(m, 'b6', 'mod') ? ', ' + val(m, 'b6', 'mod').toLowerCase() : '') : ''; };
-const pista = m => { const b = numV(m, 'b7', 'burn'), c = numV(m, 'b7', 'cap'); return b && c ? c / b : 0; };
-function evaluar(m, b) { const d = Object.fromEntries(Object.entries(m.b[b] || {}).map(([k, x]) => [k, String(x ?? '').trim()])); return CRITERIOS[b].map(([t, f]) => [t, f(d, m)]); }
-function estadoBloque(m, b) { if (!lleno(m, b)) return 'vacio'; return evaluar(m, b).every(x => x[1] !== false) ? 'ok' : 'falta'; }
-
-/* ---------- supuestos ---------- */
-function supuestos(m) {
-  const L = [];
-  for (const b of BLOQUES) for (const f of b.f) if (f.s && val(m, b.id, f.k)) L.push([b, f.k, f.nom || f.l, val(m, b.id, f.k)]);
-  if (precioTxt(m)) L.push([BI.b6, 'pre', 'Precio', precioTxt(m)]);
-  if (numV(m, 'b7', 'mvp')) L.push([BI.b7, 'mvp', 'Costo del producto mínimo', dinero(m, numV(m, 'b7', 'mvp'))]);
-  return L.map(([b, k, lab, t]) => { const id = b.id + '-' + k, x = m.sup[id] || {}, im = +x.im || 0, inc = +x.inc || 0; return { id, b, lab, t, tp: x.tp || b.tp, im, inc, r: im * inc }; })
-    .sort((a, b) => b.r - a.r || 'DVF'.indexOf(a.tp) - 'DVF'.indexOf(b.tp) || a.b.n - b.b.n);
-}
-const nivel = r => !r ? 'n' : r >= 15 ? 'a' : r >= 8 ? 'm' : 'b';
-function estadoSup(mid, id) {
-  const X = Object.values(S.exp).filter(e => e.modelo === mid && e.sup === id);
-  const fin = recientes(X.filter(e => e.estado === 'Validado' || e.estado === 'Invalidado'));
-  if (fin.length) return fin[0].estado === 'Validado' ? ['Validado', 'ok'] : ['Invalidado', 'mal'];
-  return X.some(e => e.estado === 'En curso') ? ['En prueba', 'va'] : ['Sin probar', ''];
+/* Los modelos del formato anterior pasan a notas por casilla */
+function convertir(m) {
+  const b = m.b, v = (x, k) => String(b[x]?.[k] ?? '').trim(), f = (...l) => l.filter(Boolean).map(nota), n = (x, k) => +b[x]?.[k] || 0, mon = v('b6', 'mon') || 'COP', $$ = (x, t) => x ? `${mon} ${nf.format(x)} ${t}` : '';
+  m.c = { seg: f(v('b1', 'tam'), v('b1', 'paga') && 'Paga: ' + v('b1', 'paga'), v('b1', 'usa') && 'Usa: ' + v('b1', 'usa')), ea: f(v('b1', 'ea'), v('b1', 'dis')), pro: f(v('b2', 'p1'), v('b2', 'p2'), v('b2', 'p3')), alt: f(v('b2', 'alt')), pvu: f(v('b3', 'tit'), v('b3', 'sub')), hlc: f(v('b3', 'hc')), sol: f(v('b4', 's1'), v('b4', 's2'), v('b4', 's3')), can: f(v('b5', 'dir'), v('b5', 'esc')), ing: f($$(n('b6', 'pre'), v('b6', 'uni') || 'por mes'), v('b6', 'pru')), cos: f($$(n('b7', 'mvp'), 'para lanzar'), $$(n('b7', 'burn'), 'al mes'), $$(n('b7', 'cap'), 'disponibles'), v('b7', 'cat')), met: f(...[1, 2, 3, 4, 5].map(i => v('b8', 'm' + i))), ven: f(v('b9', 'txt')) };
+  m.via = { ...m.via, precio: n('b6', 'pre') || '', mon, cobros: /mes/.test(v('b6', 'uni') || 'mes') ? 12 : 1 }; m.dim = {}; delete m.b;
 }
 
-/* ---------- viabilidad y factibilidad ---------- */
-function fermi(m, x = 1) {
-  const v = m.via, g = k => +v[k] || 0, uni = val(m, 'b6', 'uni') || 'por mes';
-  const cobros = g('cobros') || (/mes/.test(uni) ? 12 : 1), precio = numV(m, 'b6', 'pre') * x, anual = precio * cobros;
-  const activos = g('meta') && anual ? g('meta') / anual : 0, vida = g('vida') || 0, abandono = vida ? 1 / vida : 0;
-  const nuevos = activos * abandono, conv = (g('conv') || 1) / 100, prospectos = nuevos / conv, rec = Math.min(g('rec'), 100) / 100, conRec = prospectos * (1 - rec);
-  const adoptantes = g('seg') * .16;
-  return { cobros, precio, anual, activos, vida, abandono, nuevos, conv, prospectos, rec, conRec, adoptantes, capac: g('capac'), listo: !!(activos && vida) };
+/* ---------- lectura ---------- */
+const notas = (m, k) => (m.c[k] || []).filter(x => x.t.trim());
+const llenas = m => CAJAS.filter(c => notas(m, c.k).length).length;
+const enBlanco = m => !llenas(m);
+const pendientes = m => ORDEN.filter(k => !notas(m, k).length && !m.omit.includes(k));
+const evaluadas = m => DIMS.filter(d => m.dim[d.k]?.e).length;
+const peor = m => { const r = e => DIMS.filter(d => m.dim[d.k]?.e === e).map(d => d.k), a = [...r('rojo'), ...r('amarillo')]; const top = r('rojo').length ? r('rojo') : a; return top.includes(m.peor) ? m.peor : top[0]; };
+const ent = m => recientes(Object.values(S.ent).filter(x => x.modelo === m.id));
+const exps = m => recientes(Object.values(S.exp).filter(x => x.modelo === m.id));
+const confirman = m => ent(m).filter(x => x.conf === 'si').length;
+const META_ENT = 5;
+/* Cada etapa se gana con evidencia y en orden */
+function etapa(m) {
+  if (evaluadas(m) < 7 || DIMS.some(d => m.dim[d.k].e === 'rojo')) return 0;
+  if (confirman(m) < META_ENT) return 1;
+  const ok = t => exps(m).some(x => x.tipo === t && x.estado === 'Funcionó');
+  return !ok('oferta') ? 2 : !ok('uso') ? 3 : 4;
 }
-/* true pasa, false no alcanza, null faltan datos */
-function veredicto(f) {
-  if (!f.listo || !(f.capac || f.adoptantes)) return null;
-  if (f.adoptantes && f.adoptantes < f.activos) return false;
-  return f.capac ? f.capac >= f.conRec : null;
+/* Una sola cosa por hacer */
+function paso(m) {
+  const p = pendientes(m), v = exps(m).find(x => x.estado === 'En curso' && x.fin && x.fin <= hoy()), d = peor(m), e = etapa(m);
+  if (p.length) return { t: p.length === 12 ? 'Llena tu lienzo' : p.length === 1 ? 'Falta una casilla' : `Faltan ${p.length} casillas`, p: CI[p[0]].q, b: 'Responder', h: 'lienzo' };
+  if (v) return { t: 'Decide qué hacer con tu experimento', p: v.accion, b: 'Ver resultado', a: 'verExp', id: v.id };
+  if (evaluadas(m) < 7) return { t: 'Pon a prueba tu lienzo', p: 'Siete preguntas que muestran en qué se apoya tu idea y qué puede tumbarla.', b: 'Empezar la prueba', h: 'prueba' };
+  if (!e) return { t: `Empieza por ${DI[d].t.toLowerCase()}`, p: m.dim[d].s || DI[d].q, b: 'Ver por qué', a: 'irDim', id: d };
+  if (e === 1) { const n = META_ENT - confirman(m); return { t: n === 1 ? 'Habla con una persona más' : `Habla con ${n} personas`, p: 'Pregunta por lo que ya les pasó, no por lo que harían.', b: 'Registrar conversación', a: 'nuevaEnt' }; }
+  if (e === 2) return { t: 'Haz una oferta antes de construir', p: 'Preséntala uno a uno y pide un compromiso real: un pago, un anticipo o una firma.', b: 'Diseñar la oferta', a: 'nuevoExp', id: 'oferta' };
+  if (e === 3) return { t: 'Comprueba que se quedan', p: 'Entrega la primera versión y mira si vuelven a usarla.', b: 'Diseñar la prueba', a: 'nuevoExp', id: 'uso' };
+  return { t: 'Tu modelo tiene evidencia', p: 'Ya puedes ocuparte de crecer. Revisa la viabilidad con tus números reales.', b: 'Revisar los números', a: 'irDim', id: 'via' };
 }
-function ruta(m) {
-  const a3 = Math.ceil(fermi(m).activos - 1e-9), a2 = Math.round(a3 / 10), a1 = Math.max(a3 ? 1 : 0, Math.round(a2 / 10));
-  const clientes = Math.ceil(a1 / 12), cp = (+m.fac.cprueba || 10) / 100, cc = (+m.fac.ccontacto || 10) / 100;
-  return { a1, a2, a3, clientes, pruebas: Math.ceil(clientes / cp - 1e-9), contactos: Math.ceil(clientes / cp / cc - 1e-9) };
+
+/* ---------- cuentas ---------- */
+const plata = (m, n) => (m.via.mon || 'COP') + ' ' + nf.format(n);
+function fermi(m) {
+  const g = k => +m.via[k] || 0, anual = g('precio') * (g('cobros') || 12), activos = g('meta') && anual ? g('meta') / anual : 0, nuevos = g('vida') ? activos / g('vida') : 0;
+  const prospectos = nuevos / ((g('conv') || 1) / 100) * (1 - Math.min(g('rec'), 100) / 100);
+  return { anual, activos, nuevos, prospectos, capac: g('capac'), listo: !!(activos && nuevos) };
 }
-const cicloActual = () => recientes(delModelo('cic'))[0];
+function ruta(m) { const a3 = Math.ceil(fermi(m).activos - 1e-9), a2 = Math.round(a3 / 10); return [Math.max(a3 ? 1 : 0, Math.round(a2 / 10)), a2, a3]; }
+const ciclo = m => recientes(Object.values(S.cic).filter(x => x.modelo === m.id))[0];
